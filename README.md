@@ -11,8 +11,8 @@ ProjectAnalyzerWebService は、アップロードされたプロジェクトの
   - `outputPerFile`: 元の階層を保ったままファイルごとに Markdown を出力します。
   - `sanitizeHtmlTags`: `<details>` などの HTML タグを全角に置換します。
   - `removeIndent`: 行頭のインデントを削除します。
-  - `enableOcr`: Office ファイルに埋め込まれた画像を OCR でテキスト化します（`ProjectAnalyzer.Core` 1.4.0 以降は PaddleOCR の PP-OCRv6 small モデルを ONNX Runtime 上で実行します）。
-  - `maxOutputSizeMb`: 出力 Markdown 1 ファイルあたりの分割しきい値（MB）です。
+  - `enableOcr`: Office ファイルに埋め込まれた画像を OCR でテキスト化します（`ProjectAnalyzer.Core` 1.4.0 以降は PaddleOCR の PP-OCRv6 small モデルを ONNX Runtime 上で実行します）。OneNote の画像は、OneNote 自身が付けた OCR テキストがあればこの設定に関わらず取り込み、無い場合のみ OCR を行います。
+  - `maxOutputSizeMb`: 出力 Markdown 1 ファイルあたりの分割しきい値（MB）です。セクション単位（Excel=シート / PowerPoint=スライド / Word=見出し1 / OneNote=ページ）で分割します。
 - **Shift_JIS 対応**: Windows 環境での文字化けを防ぐため、ZIP ファイルの展開および圧縮時に `Shift_JIS` エンコーディングを明示的に使用しています。
 - **Web フロントエンド**: `wwwroot` フォルダに配置された静的ファイル（`index.html` など）を通じて、ブラウザから簡単に解析処理を実行できる UI を提供します。各オプションには常時表示の短い説明と、マウスオーバー（タップ／キーボードフォーカスにも対応）で開く詳細ツールチップを備えています。
 - **制限事項の明示**: 画面下部の「制限事項・対応ファイル形式について」パネルに、アップロード上限・パスワード付きファイルの扱い・対応／非対応のファイル形式をまとめて記載しています。
@@ -64,6 +64,7 @@ dotnet run
 
 - **暗号化 ZIP（パスワード付き ZIP）は展開できません。** 解析がエラーになるため、パスワードを解除してからアップロードしてください。
 - ZIP 内の**読み取りパスワード付き Office ファイル**（Excel / Word / PowerPoint）は開けないため、そのファイルのみスキップされ、出力に含まれません。
+- OneNote の**パスワードで保護されたセクション**も読み込めません。`.one` はファイルごとスキップされ、`.onepkg` は該当セクションだけがスキップされます（出力には `[Skipped: The section is password-protected and cannot be read.]` の注記が残ります）。
 - 「読み取り専用推奨」や**書き込みパスワードのみ**のファイルは通常どおり解析できます。
 
 ### 対応ファイル形式
@@ -73,6 +74,7 @@ dotnet run
 | Excel | `.xlsx` `.xlsm` `.xls`（図形・テキストボックスは `.xlsx` `.xlsm` のみ） |
 | Word | `.docx` `.docm`（表は Markdown のテーブルに変換） |
 | PowerPoint | `.pptx` |
+| OneNote | `.one`（セクション）`.onepkg`（ノートブックのエクスポート）。ページ単位で `### セクション > ページ` の見出しを付けて出力し、表・箇条書き・見出しを保持します。埋め込みファイルはファイル名のみ、ごみ箱のページ・同期の競合コピー・変更履歴は出力しません。`.onetoc2`（目次）は内容を抽出しません |
 | テキスト全般 | ソースコード、`.md`、`.json`、`.xml`、`.csv` など |
 
 ### 内容を抽出できない形式（原本をそのまま同梱）
@@ -86,9 +88,26 @@ dotnet run
 
 ### 除外設定
 
-- `bin` / `obj` / `.vs` / `.git` は既定で除外されます。
+- `bin` / `obj` / `.vs` / `.git` / `OneNote_RecycleBin`（OneNote のごみ箱）は既定で除外されます。
 - シンボリックリンクは辿らず、内容は読み込みません（フォルダツリーには `[symbolic link, not followed]` の注記付きで表示されます）。
-- プロジェクト直下に `.projectanalyzerignore` を置くと、1 行に 1 つずつ除外対象を追加指定できます。
+- プロジェクト直下に `.projectanalyzerignore` を置くと、1 行に 1 つずつ除外対象を追加指定できます。`ProjectAnalyzer.Core` 1.5.0 以降は `.gitignore` に近い書き方ができます（大文字・小文字は区別しません）。
+  - `node_modules` や `*.log` のように `/` を含まない指定は、どの階層にあっても名前が一致したものを除外します。
+  - `wwwroot/lib` のように `/` を含む指定は、ZIP のルートからの相対パスとして扱います。先頭の `/` でルート直下に限定できます（例: `/docs`）。
+  - 末尾の `/` でフォルダだけに一致します。`*`（任意の文字列）・`?`（任意の 1 文字）・`**`（任意の階層）が使えます。
+  - 先頭に `!` を付けると、前の行で除外したものを対象に戻せます（最後に一致した行が優先）。フォルダごと除外したものの中身は戻せないため、その場合は `old/*` のように中身を除外してください。
+
+```text
+# Office のロックファイル（~$設計書.xlsx など）とログ
+~$*
+*.log
+
+# 特定のパスだけ除外
+wwwroot/lib
+
+# 古い Excel は除外し、最新版だけ残す
+*.xlsx
+!設計書_最新.xlsx
+```
 
 ---
 

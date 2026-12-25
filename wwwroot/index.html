@@ -486,7 +486,7 @@
                             <input type="checkbox" id="enableOcr" checked>
                             OCRの有効化
                             <i class="help-icon" tabindex="0" role="note" aria-label="OCRの有効化の説明">?
-                                <span class="tooltip-text">Excel・Word・PowerPoint に貼り付けられた画像から、OCRで文字を抽出します。対象は Office ファイル内の画像のみで、単体の画像ファイル(.png/.jpg など)やPDFは対象外です。処理時間が大幅に伸びる場合があります。</span>
+                                <span class="tooltip-text">Excel・Word・PowerPoint・OneNote に貼り付けられた画像から、OCRで文字を抽出します。対象は Office ファイル内の画像のみで、単体の画像ファイル(.png/.jpg など)やPDFは対象外です。OneNote の画像は、OneNote 自身が付けたOCRテキストがあればこの設定に関わらず取り込み、無い場合のみOCRを行います。処理時間が大幅に伸びる場合があります。</span>
                             </i>
                         </label>
                         <p class="option-desc">Office内の画像から文字を抽出します。処理は遅くなります。</p>
@@ -495,7 +495,7 @@
                         <label class="toggle-label" for="maxOutputSizeMb">
                             出力ファイルの分割サイズ
                             <i class="help-icon" tabindex="0" role="note" aria-label="出力ファイルの分割サイズの説明">?
-                                <span class="tooltip-text">1つの出力Markdownがこのサイズを超えた場合、セクション単位（Excel=シート / PowerPoint=スライド / Word=見出し1）で分割します。セクションの途中では分割しないため、しきい値は目安です。セクションが1つしかないファイルやソースコード・テキストは分割されません。</span>
+                                <span class="tooltip-text">1つの出力Markdownがこのサイズを超えた場合、セクション単位（Excel=シート / PowerPoint=スライド / Word=見出し1 / OneNote=ページ）で分割します。セクションの途中では分割しないため、しきい値は目安です。セクションが1つしかないファイルやソースコード・テキストは分割されません。</span>
                             </i>
                         </label>
                         <div class="number-field">
@@ -530,6 +530,7 @@
                 <ul>
                     <li><strong>暗号化ZIP</strong>（パスワード付きZIP）は展開できず、解析がエラーになります。パスワードを解除してからアップロードしてください。</li>
                     <li>ZIP内の<strong>読み取りパスワード付きOfficeファイル</strong>（Excel / Word / PowerPoint）は開けないため、そのファイルだけ<strong>スキップ</strong>されて出力に含まれません。</li>
+                    <li>OneNote の<strong>パスワードで保護されたセクション</strong>も読み込めません。<code>.one</code> はファイルごとスキップされ、<code>.onepkg</code> は該当セクションだけがスキップされます（出力にはスキップした旨の注記が残ります）。</li>
                     <li>「読み取り専用推奨」や<strong>書き込みパスワードのみ</strong>のファイルは、通常どおり解析できます。</li>
                 </ul>
 
@@ -538,6 +539,7 @@
                     <li><strong>Excel</strong>: <code>.xlsx</code> <code>.xlsm</code> <code>.xls</code>（シート単位。図形・テキストボックスは <code>.xlsx</code> <code>.xlsm</code> のみ）</li>
                     <li><strong>Word</strong>: <code>.docx</code> <code>.docm</code>（表はMarkdownのテーブルに変換されます）</li>
                     <li><strong>PowerPoint</strong>: <code>.pptx</code>（スライド単位）</li>
+                    <li><strong>OneNote</strong>: <code>.one</code>（セクション）<code>.onepkg</code>（ノートブックのエクスポート）（ページ単位。表・箇条書き・見出しを保持。埋め込みファイルはファイル名のみ。ごみ箱のページ・変更履歴は出力しません。<code>.onetoc2</code> は内容を抽出しません）</li>
                     <li><strong>テキスト全般</strong>: ソースコード、<code>.md</code>、<code>.json</code>、<code>.xml</code>、<code>.csv</code> などのテキストファイル</li>
                 </ul>
 
@@ -552,9 +554,17 @@
 
                 <h4>自動的に除外されるフォルダ</h4>
                 <ul>
-                    <li><code>bin</code> / <code>obj</code> / <code>.vs</code> / <code>.git</code> は既定で除外されます。</li>
+                    <li><code>bin</code> / <code>obj</code> / <code>.vs</code> / <code>.git</code> / <code>OneNote_RecycleBin</code>（OneNoteのごみ箱）は既定で除外されます。</li>
                     <li>シンボリックリンクは辿らず、内容は読み込みません（フォルダツリーには注記付きで表示されます）。</li>
-                    <li>プロジェクト直下に <code>.projectanalyzerignore</code> を置くと、1行に1つずつ除外対象（例: <code>node_modules</code>）を追加指定できます。</li>
+                    <li>プロジェクト直下に <code>.projectanalyzerignore</code> を置くと、1行に1つずつ除外対象を追加指定できます。<code>.gitignore</code> に近い書き方ができます（大文字・小文字は区別しません）。
+                        <ul>
+                            <li><code>node_modules</code> や <code>*.log</code> のように <code>/</code> を含まない指定は、どの階層にあっても名前が一致したものを除外します。</li>
+                            <li><code>wwwroot/lib</code> のように <code>/</code> を含む指定は、ZIPのルートからの相対パスとして扱います。先頭の <code>/</code> でルート直下に限定できます（例: <code>/docs</code>）。</li>
+                            <li>末尾の <code>/</code> でフォルダだけに一致します。<code>*</code> <code>?</code> <code>**</code> のワイルドカードが使えます。</li>
+                            <li>先頭に <code>!</code> を付けると、前の行で除外したものを対象に戻せます（例: <code>*.xlsx</code> の次に <code>!設計書_最新.xlsx</code>）。フォルダごと除外したものの中身は戻せないため、<code>old/*</code> のように中身を除外してください。</li>
+                            <li>Officeのロックファイル（<code>~$設計書.xlsx</code> など）は <code>~$*</code> で除外できます。</li>
+                        </ul>
+                    </li>
                 </ul>
 
                 <h4>その他</h4>
