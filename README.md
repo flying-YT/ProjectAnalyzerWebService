@@ -405,3 +405,11 @@ sudo systemctl enable --now projectanalyzer
 > **補足 (IIS インプロセスホスティング)**: `hostingModel="inprocess"` では Kestrel の `MaxRequestBodySize` 設定は無視されます。本アプリはこの制約に対応するため、リクエスト単位で上限を設定するミドルウェア（`IHttpMaxRequestBodySizeFeature`）を用いており、Kestrel と IIS の双方で同じ上限が適用されます。
 
 > **注意**: 発行済みフォルダを IIS サーバー上で直接運用しており、`web.config` を手動で編集した場合は、`maxAllowedContentLength` の変更のみであれば IIS の再起動は不要です（数十秒で反映されます）。IIS マネージャーの「要求フィルター」→「機能設定の編集」からも同じ値を設定できます。
+
+---
+
+## ライセンス
+
+本リポジトリは [MIT License](LICENSE) で公開しています。
+
+リリースの zip には、`ProjectAnalyzer.Core`（MIT License）と、その依存ライブラリ・OCR モデルが同梱されます。これらはそれぞれのライセンスに従います。
