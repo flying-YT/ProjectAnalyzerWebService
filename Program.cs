@@ -193,7 +193,7 @@ app.MapPost("/api/analyze", async (
             sanitizeHtmlTags: sanitizeHtmlTags,
             removeIndent: removeIndent,
             enableOcr: enableOcr,
-            // 出力Markdownが大きい場合にセクション（Excelのシート／PowerPointのスライド／Wordの見出し）
+            // 出力Markdownが大きい場合にセクション（Excelのシート／PowerPointのスライド／Wordの見出し／OneNoteのページ）
             // 単位で分割するしきい値。NotebookLM等の1ソースあたりの上限に合わせて調整する。
             maxOutputSize: maxOutputSize
         );
